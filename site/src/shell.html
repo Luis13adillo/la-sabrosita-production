@@ -6,13 +6,18 @@
 <title>La Sabrosita — Ice Cream &amp; Snacks · Swedesboro, New Jersey</title>
 <meta name="description" content="{{t:heroLead}}">
 <meta name="theme-color" content="{{brandPink}}">
+<!-- This page's one true address. Without it, the Spanish page reachable at
+     both / and /index.html reads as two pages to a search engine. Absolute,
+     from brand/business.json — see ORIGIN in scripts/build-site.mjs. -->
+<link rel="canonical" href="{{canonical}}">
 <link rel="icon" href="/icons/favicon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="/icons/icon-180.png">
 <link rel="manifest" href="/manifest-{{lang}}.webmanifest">
 <meta property="og:type" content="website">
 <meta property="og:title" content="La Sabrosita — Ice Cream &amp; Snacks">
 <meta property="og:description" content="{{t:heroLead}}">
-<meta property="og:image" content="/social.png">
+<meta property="og:image" content="{{ogImage}}">
+<meta property="og:url" content="{{canonical}}">
 <meta property="og:locale" content="{{ogLocale}}">
 <meta name="twitter:card" content="summary_large_image">
 <!-- Both faces, because both are on the first screen: Fredoka is the display

@@ -38,10 +38,13 @@ const OUT = path.join(SITE, 'public');
 
 // Cascade order is load-bearing: tokens first, then the reset, then each piece,
 // then the responsive overrides last so a mobile rule always wins.
+// `menu-page.css` is last for the same reason `mobile.css` is near it: it only
+// ever overrides, and every rule in it is scoped to `body.page-menu`, so it is
+// inert on the home page and the two documents share one stylesheet list.
 const CSS_ORDER = [
   'tokens.css', 'fonts.css', 'base.css', 'type.css',
   'nav.css', 'hero.css', 'sections.css', 'grid.css', 'card.css', 'detail.css',
-  'foot.css', 'motion.css', 'mobile.css',
+  'foot.css', 'motion.css', 'mobile.css', 'menu-page.css',
 ];
 
 const menu = JSON.parse(fs.readFileSync(path.join(SITE, 'data/menu.json'), 'utf8'));
@@ -55,6 +58,16 @@ const brand = JSON.parse(fs.readFileSync(path.resolve(SITE, '../brand/brand.json
    that file is a transcription of the guidelines PDF and none of this is in the
    PDF. See CLAUDE.md and brand/README.md. Exposed to partials as {{biz:key}}. */
 const biz = JSON.parse(fs.readFileSync(path.resolve(SITE, '../brand/business.json'), 'utf8'));
+/* The site's own address, from brand/business.json — the same rule as the phone
+   number: read, never typed. Absolute URLs are not decoration here. A sitemap
+   <loc> must be absolute or Google rejects the file; og:image must be absolute
+   or the link preview in iMessage, WhatsApp and Facebook comes up blank; and an
+   hreflang alternate must be absolute or it is ignored. SITE_ORIGIN overrides
+   for preview deploys, where the domain really is something else. No trailing
+   slash — every use below supplies its own leading one. */
+const ORIGIN = (process.env.SITE_ORIGIN || biz.presence.website || '').replace(/\/+$/, '');
+if (!ORIGIN) throw new Error('no site origin: set presence.website in brand/business.json, or SITE_ORIGIN for a preview build');
+const abs = (u) => ORIGIN + u;
 /* Photographs of the shop itself, built by scripts/build-shop.mjs. Empty until
    the client supplies them, and every use below is guarded, so the page renders
    with or without them. */
@@ -89,6 +102,10 @@ const items = menu.items.map((it) => ({
 }));
 
 const shell = fs.readFileSync(path.join(SRC, 'shell.html'), 'utf8');
+/* The second document: the page a customer's phone opens from the printed QR
+   code. It is the same catalogue, the same card and the same modules — see
+   src/menu-shell.html for what it deliberately leaves out. */
+const menuShell = fs.readFileSync(path.join(SRC, 'menu-shell.html'), 'utf8');
 const partial = (name) => fs.readFileSync(path.join(SRC, 'partials', `${name}.html`), 'utf8');
 
 fs.mkdirSync(OUT, { recursive: true });
@@ -135,9 +152,19 @@ const cssLinks = CSS_ORDER.map((f) => `<link rel="stylesheet" href="/styles/${f}
    Listing them here starts all of them at parse time, in parallel with the CSS.
    The list is READ FROM THE DIRECTORY rather than typed, so a module added or
    renamed later cannot silently drop out of it. */
-const modulePreload = fs.readdirSync(path.join(SRC, 'app'))
-  .filter((f) => f.endsWith('.js')).sort()
+const APP_MODULES = fs.readdirSync(path.join(SRC, 'app')).filter((f) => f.endsWith('.js')).sort();
+
+/* PER PAGE, NOT PER DIRECTORY. The home page's entry is main.js and the in-shop
+   menu's is menu-page.js, and neither loads the other's tree — so preloading
+   the whole folder on both would have each page fetch a module it never runs.
+   The exclusions are the entries themselves plus what only they import:
+   grid.js is imported by main.js alone. */
+const preloadFor = (exclude) => APP_MODULES
+  .filter((f) => !exclude.includes(f))
   .map((f) => `<link rel="modulepreload" href="/app/${f}">`).join('\n  ');
+
+const modulePreload = preloadFor(['menu-page.js']);
+const modulePreloadMenu = preloadFor(['main.js', 'grid.js']);
 
 /* ===========================================================================
    THE SCENERY
@@ -266,6 +293,9 @@ for (const lang of ['es', 'en']) {
     '@type': 'IceCreamShop',
     name: brand.brand.name,
     alternateName: brand.brand.wordmark,
+    /* The shop's own website. Google uses it to tie this markup to the business
+       in the Knowledge Panel, so it has to be the real, absolute domain. */
+    url: abs(lang === 'es' ? '/' : '/en/'),
     address: {
       '@type': 'PostalAddress',
       streetAddress: biz.address.street,
@@ -292,7 +322,7 @@ for (const lang of ['es', 'en']) {
         opens: biz.hours[day].opens,
         closes: biz.hours[day].closes,
       })),
-    image: '/social.png',
+    image: abs('/social.png'),
     hasMenu: {
       '@type': 'Menu',
       inLanguage: lang,
@@ -456,8 +486,17 @@ for (const lang of ['es', 'en']) {
     .map((c) => `<li><a class="foot__cat" href="#cat-${c.id}">${esc(catLabel(c))}` +
                 `<span class="foot__c">${countOf(c.id)}</span></a></li>`).join('');
 
-  let html = shell;
-  html = html.replace(/<!--@(\w+)-->/g, (_, name) => partial(name));
+  /* ONE RENDERER, TWO DOCUMENTS.
+     The home page and the in-shop /menu page are filled by the same chain of
+     replacements, from the same fragments, in the same order. That is the whole
+     point of making this a function rather than copying the chain: a slot that
+     means one thing on / cannot come to mean something else on /menu, because
+     there is only one piece of code that fills it. `extra` is the short list of
+     things that genuinely differ — this page's own address, and where the
+     language switch points. */
+  const fill = (shellText, extra = {}) => {
+  // `[\w-]+` rather than `\w+`: the in-shop header's partial is `nav-menu`.
+  let html = shellText.replace(/<!--@([\w-]+)-->/g, (_, name) => partial(name));
 
   // Fragments first, then the string tables, because a fragment can carry a
   // {{t:…}} of its own and nothing here is allowed to depend on the order two
@@ -485,8 +524,18 @@ for (const lang of ['es', 'en']) {
     brandPink: brand.color.palette.hotPink.hex,
     ogLocale: lang === 'es' ? 'es_US' : 'en_US',
     home: lang === 'es' ? '/' : '/en/',
-    esHome: '/',
-    enHome: '/en/',
+    /* The two-letter chips in the in-shop header's language switch. Derived
+       from the language being built, never typed, so adding a third language
+       is a change to one list and not a hunt through the partials. */
+    langCode: lang.toUpperCase(),
+    otherLangCode: other.toUpperCase(),
+    /* Absolute. hreflang alternates are ignored by Google when relative, and
+       these are the tags that tell it the two languages are the same page. */
+    esHome: abs('/'),
+    enHome: abs('/en/'),
+    /* This page's own absolute URL, for <link rel="canonical"> and og:url. */
+    canonical: abs(lang === 'es' ? '/' : '/en/'),
+    ogImage: abs('/social.png'),
     otherHome: other === 'es' ? '/' : '/en/',
     noscript,
     jsonld: JSON.stringify(jsonld).replace(/</g, '\\u003c'),
@@ -574,27 +623,56 @@ for (const lang of ['es', 'en']) {
       .replace('{n}', menu.counts.products)
       .replace('{c}', menu.categories.length);
   });
+  const slots = { ...frag, ...extra };
   html = html.replace(/\{\{(\w+)\}\}/g, (all, k) => {
-    if (!(k in frag)) throw new Error(`nothing fills the slot ${all}`);
-    return frag[k];
+    if (!(k in slots)) throw new Error(`nothing fills the slot ${all}`);
+    return slots[k];
   });
+
+  return html;
+  };
 
   const dir = lang === 'es' ? OUT : path.join(OUT, 'en');
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, 'index.html'), html);
+  fs.writeFileSync(path.join(dir, 'index.html'), fill(shell));
+
+  /* THE PAGE THE PRINTED QR CODE OPENS.
+     Its own canonical, its own hreflang pair, and a language switch that moves
+     between the two MENU pages rather than dropping someone back on a home page
+     they did not ask for — which is the same bug the home page's hreflang had,
+     in the one other place it could happen. */
+  const menuPath = (l) => (l === 'es' ? '/menu/' : '/en/menu/');
+  fs.mkdirSync(path.join(dir, 'menu'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'menu', 'index.html'), fill(menuShell, {
+    canonical: abs(menuPath(lang)),
+    esMenu: abs(menuPath('es')),
+    enMenu: abs(menuPath('en')),
+    otherMenu: menuPath(other),
+    /* This page loads menu-page.js, not main.js — so it warms its own module
+       graph and not the home page's. Preloading a module the page never imports
+       costs a request and warms the wrong cache. */
+    modulepreload: modulePreloadMenu,
+  }));
 }
 
-// robots + sitemap. SITE_ORIGIN is set at deploy time; without it the sitemap is
-// written with relative paths, which is honest about not knowing the domain yet.
-const origin = process.env.SITE_ORIGIN || '';
+/* robots + sitemap. The origin comes from brand/business.json (see ORIGIN at
+   the top), so the domain is stated once and every absolute URL on the site
+   follows from it. It used to be env-only, which meant an ordinary `npm run
+   build` silently produced a sitemap of relative <loc>s that Google will not
+   accept. */
+const origin = ORIGIN;
 fs.writeFileSync(path.join(OUT, 'robots.txt'),
   `User-agent: *\nAllow: /\n${origin ? `Sitemap: ${origin}/sitemap.xml\n` : ''}`);
+/* Four pages now, in two language pairs: the home page and the in-shop menu.
+   Each <url> carries the alternates of ITS OWN pair, so the menu page is never
+   declared to be the Spanish version of the home page. */
+const PAIRS = [['/', '/en/'], ['/menu/', '/en/menu/']];
 fs.writeFileSync(path.join(OUT, 'sitemap.xml'),
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" ` +
   `xmlns:xhtml="http://www.w3.org/1999/xhtml">\n` +
-  ['/', '/en/'].map((u) => `  <url>\n    <loc>${origin}${u}</loc>\n` +
-    `    <xhtml:link rel="alternate" hreflang="es" href="${origin}/"/>\n` +
-    `    <xhtml:link rel="alternate" hreflang="en" href="${origin}/en/"/>\n  </url>`).join('\n') +
+  PAIRS.flatMap(([es, en]) => [es, en].map((u) => `  <url>\n    <loc>${origin}${u}</loc>\n` +
+    `    <xhtml:link rel="alternate" hreflang="es" href="${origin}${es}"/>\n` +
+    `    <xhtml:link rel="alternate" hreflang="en" href="${origin}${en}"/>\n  </url>`)).join('\n') +
   `\n</urlset>\n`);
 
 console.log(`built public/index.html (es) and public/en/index.html — ` +

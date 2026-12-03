@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{t:menuTitle}} — {{brandName}}</title>
+<meta name="description" content="{{t:menuLead}}">
+<meta name="theme-color" content="{{brandPink}}">
+<!-- THE PAGE THE QR CODE OPENS.
+     ===========================
+     Same site, same catalogue, same card. What is different is who is reading:
+     this one is for a person standing in the shop with a phone, not for someone
+     at home deciding whether to drive over. So there is no hero, no story, no
+     town band — the menu starts above the fold and the first tap is a category.
+
+     Everything on it already existed. src/partials/menu.html is the approved
+     menu section, src/app/grid.js already filters, searches and counts, and
+     src/app/detail.js already opens a product. Nothing here re-authors any of
+     that; this file only decides what is NOT on the page. -->
+<link rel="canonical" href="{{canonical}}">
+<link rel="icon" href="/icons/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="/icons/icon-180.png">
+<link rel="manifest" href="/manifest-{{lang}}.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:title" content="{{t:menuTitle}} — {{brandName}}">
+<meta property="og:description" content="{{t:menuLead}}">
+<meta property="og:image" content="{{ogImage}}">
+<meta property="og:url" content="{{canonical}}">
+<meta property="og:locale" content="{{ogLocale}}">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="/fonts/fredoka-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/noto-sans-latin-normal.woff2" as="font" type="font/woff2" crossorigin>
+<!-- Tied to the LANGUAGE, not to the page being built — same rule as the home
+     page, and the same bug it was written to prevent. -->
+<link rel="alternate" hreflang="es" href="{{esMenu}}">
+<link rel="alternate" hreflang="en" href="{{enMenu}}">
+<link rel="alternate" hreflang="x-default" href="{{esMenu}}">
+{{css}}
+{{modulepreload}}
+</head>
+<body data-lang="{{lang}}" class="page-menu">
+<a class="skip" href="#menu">{{t:skip}}</a>
+<div id="top">
+{{noscript}}
+  <!--@menu-board-->
+</div>
+<!--@footer-->
+<!--@detail-->
+<script type="application/ld+json">{{jsonld}}</script>
+<script id="site-data" type="application/json">{{data}}</script>
+<script type="module" src="/app/menu-page.js"></script>
+</body>
+</html>

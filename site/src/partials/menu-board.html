@@ -1,0 +1,65 @@
+<!-- THE IN-SHOP MENU BOARD — the page the printed QR code opens.
+     =========================================================================
+     This is direction A from the 2026-12-03 sheet, the one the client picked: a
+     hot pink bar, a search field, the four categories as coloured pills, and
+     then the food. Nothing above the food except the two things a person
+     standing in the shop actually uses.
+
+     IT IS NOT THE HOME PAGE'S MENU SECTION. That section was tried here first
+     and rejected on sight, correctly: it opens with a deep purple title block
+     and stands its cards on a saturated colour field, which is right at the end
+     of a long page and wrong as the first thing a phone shows. The CARD is the
+     same card — src/app/card.js, untouched — because the card was never the
+     problem. Everything around it is new.
+
+     WHY THE MARK SITS ON A CREAM PLAQUE AND NOT STRAIGHT ON THE PINK.
+     brand.json logo.minimumSize forbids the complete logo below 250px wide
+     except "on a clean cream or white area". It is 62px here. The design sheet
+     drew it directly on the pink, which would have been a brand breach; the
+     plaque is the fix, and it is the same plaque the home page's header uses.
+
+     THE LANGUAGE SWITCH IS A LINK, NOT A TOGGLE — two documents, /menu/ and
+     /en/menu/, so src/app/url-state.js can carry the category and the search
+     term across. Same rule as the home page's header. -->
+<header class="board__bar">
+  <a class="board__mark" href="{{home}}" aria-label="{{brandName}}">
+    <img src="/brand/logo.png" srcset="{{logoSrcset}}" sizes="62px"
+         alt="{{brandName}}" width="1915" height="1788" fetchpriority="high" decoding="async">
+  </a>
+
+  <div class="board__lang">
+    <span class="board__lang-on" aria-current="true">{{langCode}}</span>
+    <a class="board__lang-off" data-lang-link href="{{otherMenu}}"
+       hreflang="{{otherLang}}" lang="{{otherLang}}"
+       aria-label="{{t:langSwitchAria}}">{{otherLangCode}}</a>
+  </div>
+</header>
+
+<div class="board__tools">
+  <label class="board__search">
+    <span class="u-sr">{{t:searchLabel}}</span>
+    <svg class="board__search-i" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+      <circle cx="9" cy="9" r="6"/><path d="M13.5 13.5 17 17"/>
+    </svg>
+    <input class="board__search-f" type="search" data-search autocomplete="off"
+           placeholder="{{t:searchPlaceholder}}" enterkeyhint="search">
+  </label>
+
+  <!-- Filled by src/app/menu-page.js from menu.json, so the four category words
+       on this page are the client's own approved labels and there is no second
+       copy of them in this file. -->
+  <nav class="board__tabs" data-filters role="group" aria-label="{{t:navCategories}}"></nav>
+</div>
+
+<!-- The count is read out to a screen reader on every filter, and shown on the
+     page ONLY when something is filtering. Showing "45 of 45" above an
+     unfiltered menu is a label for a question nobody asked. -->
+<p class="board__count" data-count role="status" aria-live="polite"></p>
+
+<main class="board__list" id="menu" data-grid></main>
+
+<div class="board__empty" data-empty hidden>
+  <p class="board__empty-t">{{t:noResults}}</p>
+  <p class="board__empty-h">{{t:noResultsHint}}</p>
+  <button class="board__empty-b" type="button" data-reset>{{t:filterAll}}</button>
+</div>
